@@ -43,16 +43,44 @@ namespace StadiaRumble
             catch { }
 
             bool forceClassic = false;
+            int requestedSlot = -1;
+            bool resetSlotToAuto = false;
             if (args != null)
             {
                 for (int i = 0; i < args.Length; i++)
                 {
-                    string a = (args[i] ?? "").Trim().ToLowerInvariant();
+                    string raw = (args[i] ?? "").Trim();
+                    string a = raw.ToLowerInvariant();
                     if (a == "--classic" || a == "/classic" || a == "-classic" || a == "--winforms")
                     {
                         forceClassic = true;
                     }
+                    else if (a == "--slot" || a == "/slot" || a == "-slot")
+                    {
+                        if (i + 1 < args.Length)
+                        {
+                            ParseSlotArg(args[++i], ref requestedSlot, ref resetSlotToAuto);
+                        }
+                    }
+                    else if (a.StartsWith("--slot=") || a.StartsWith("/slot:") || a.StartsWith("-slot="))
+                    {
+                        int sep = raw.IndexOf('=');
+                        if (sep < 0) sep = raw.IndexOf(':');
+                        if (sep >= 0 && sep + 1 < raw.Length)
+                        {
+                            ParseSlotArg(raw.Substring(sep + 1), ref requestedSlot, ref resetSlotToAuto);
+                        }
+                    }
                 }
+            }
+
+            if (resetSlotToAuto)
+            {
+                Native.SavePreferredSlot(-1);
+            }
+            else if (requestedSlot >= 0)
+            {
+                Native.SavePreferredSlot(requestedSlot);
             }
 
             bool createdNew = false;
@@ -76,15 +104,32 @@ namespace StadiaRumble
                     try { SetProcessDPIAware(); } catch { }
                     I18n.LoadFromRegistry();
 
-                    if (!forceClassic && LocalWebStudioHost.TryRun(wakeEvent))
+                    if (!forceClassic && LocalWebStudioHost.TryRun(wakeEvent, requestedSlot))
                     {
                         return;
                     }
 
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
-                    Application.Run(new MainForm(wakeEvent));
+                    Application.Run(new MainForm(wakeEvent, requestedSlot));
                 }
+            }
+        }
+
+        private static void ParseSlotArg(string value, ref int requestedSlot, ref bool resetSlotToAuto)
+        {
+            string v = (value ?? "").Trim().ToLowerInvariant();
+            if (v == "auto" || v == "0")
+            {
+                requestedSlot = -1;
+                resetSlotToAuto = true;
+                return;
+            }
+            int num;
+            if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out num) && num >= 1 && num <= 4)
+            {
+                requestedSlot = num - 1;
+                resetSlotToAuto = false;
             }
         }
     }
@@ -165,6 +210,95 @@ namespace StadiaRumble
 
         [DllImport("xinput1_4.dll", EntryPoint = "XInputSetState")]
         public static extern uint XInputSetState(uint userIndex, ref XInputVibration vibration);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct XInputCapabilities
+        {
+            public byte Type;
+            public byte SubType;
+            public ushort Flags;
+            public XInputGamepad Gamepad;
+            public XInputVibration Vibration;
+        }
+
+        [DllImport("xinput1_4.dll", EntryPoint = "XInputGetCapabilities")]
+        public static extern uint XInputGetCapabilities(uint userIndex, uint flags, out XInputCapabilities capabilities);
+
+        private const string PrefRegSubKey = @"Software\StadiaRumble";
+        private const string PrefSlotValueName = "PreferredSlot";
+
+        public static int LoadPreferredSlot()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(PrefRegSubKey, false))
+                {
+                    if (key != null)
+                    {
+                        object val = key.GetValue(PrefSlotValueName);
+                        if (val != null)
+                        {
+                            int slot = Convert.ToInt32(val, CultureInfo.InvariantCulture);
+                            if (slot >= 0 && slot <= 3) return slot;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return -1;
+        }
+
+        public static void SavePreferredSlot(int slot)
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(PrefRegSubKey))
+                {
+                    if (key == null) return;
+                    if (slot >= 0 && slot <= 3)
+                    {
+                        key.SetValue(PrefSlotValueName, slot, RegistryValueKind.DWord);
+                    }
+                    else if (key.GetValue(PrefSlotValueName) != null)
+                    {
+                        key.DeleteValue(PrefSlotValueName, false);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        public static int ResolveInitialSlot(int cliOverrideSlot)
+        {
+            if (cliOverrideSlot >= 0 && cliOverrideSlot <= 3)
+            {
+                return cliOverrideSlot;
+            }
+
+            int saved = LoadPreferredSlot();
+            if (saved >= 0 && saved <= 3)
+            {
+                return saved;
+            }
+
+            // Auto-detect when no manual slot is pinned: prefer wireless XInput slot
+            // (matches Bluetooth Stadia controller when another wired/virtual pad occupies #1).
+            const ushort XInputCapsWireless = 0x0002;
+            int firstConnected = -1;
+            for (uint i = 0; i < 4; i++)
+            {
+                XInputCapabilities cap;
+                if (XInputGetCapabilities(i, 0, out cap) == ErrorSuccess)
+                {
+                    if (firstConnected < 0) firstConnected = (int)i;
+                    if ((cap.Flags & XInputCapsWireless) != 0)
+                    {
+                        return (int)i;
+                    }
+                }
+            }
+            return firstConnected >= 0 ? firstConnected : 0;
+        }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         public static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr security,
@@ -2579,9 +2713,10 @@ namespace StadiaRumble
             return (int)Math.Round(px * _dpi);
         }
 
-        public MainForm(EventWaitHandle wakeEvent)
+        public MainForm(EventWaitHandle wakeEvent, int initialSlotOverride = -1)
         {
             _wakeEvent = wakeEvent;
+            _activeSlot = Native.ResolveInitialSlot(initialSlotOverride);
             _appMacros.LoadFromRegistry();
             KeyPreview = true;
 
@@ -2819,7 +2954,7 @@ namespace StadiaRumble
             _slotBox.FlatStyle = FlatStyle.Flat;
             _slotBox.Font = new Font("Segoe UI", 8.6f, FontStyle.Bold);
             _slotBox.Items.AddRange(new object[] { "XInput #1", "XInput #2", "XInput #3", "XInput #4" });
-            _slotBox.SelectedIndex = 0;
+            _slotBox.SelectedIndex = Native.ClampInt(_activeSlot, 0, 3);
             _slotBox.SelectedIndexChanged += (s, e) =>
             {
                 lock (_stateLock)
@@ -2827,6 +2962,7 @@ namespace StadiaRumble
                     _activeSlot = _slotBox.SelectedIndex;
                     _lastPacketTicks = 0;
                 }
+                Native.SavePreferredSlot(_slotBox.SelectedIndex);
                 AddLog(string.Format(I18n.T("Обрано слот XInput #{0}", "Selected XInput slot #{0}", "XInput-Slot #{0} gewählt", "Выбран слот XInput #{0}"), _slotBox.SelectedIndex + 1));
             };
             _headerPanel.Controls.Add(_slotBox);
@@ -6376,8 +6512,9 @@ namespace StadiaRumble
         private System.Threading.Timer _rumbleStopTimer;
         private int _rumbleGen = 0;
 
-        public DriverBridgeCore()
+        public DriverBridgeCore(int initialSlotOverride = -1)
         {
+            _activeSlot = Native.ResolveInitialSlot(initialSlotOverride);
             _driverSettings.LoadFromRegistry();
             _appMacros.LoadFromRegistry();
         }
@@ -6710,6 +6847,7 @@ namespace StadiaRumble
                 Native.SetVibration(prev, 0, 0);
                 AddLog(string.Format("XInput Slot -> #{0}", clean + 1));
             }
+            Native.SavePreferredSlot(clean);
             return clean;
         }
 
@@ -7219,7 +7357,7 @@ namespace StadiaRumble
             public long ClosingTicks;
         }
 
-        public static bool TryRun(EventWaitHandle wakeEvent)
+        public static bool TryRun(EventWaitHandle wakeEvent, int initialSlotOverride = -1)
         {
             string webDir = FindWebAssetsDir();
             string browserExe = FindChromiumAppBrowser();
@@ -7253,7 +7391,7 @@ namespace StadiaRumble
             ManualResetEvent stopHostEvent = new ManualResetEvent(false);
             HostSessionState session = new HostSessionState();
 
-            using (DriverBridgeCore core = new DriverBridgeCore())
+            using (DriverBridgeCore core = new DriverBridgeCore(initialSlotOverride))
             {
                 core.Start();
 

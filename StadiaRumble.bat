@@ -7,4 +7,4 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-start "" "%~dp0app\publish\StadiaRumble.exe"
+start "" "%~dp0app\publish\StadiaRumble.exe" %*
