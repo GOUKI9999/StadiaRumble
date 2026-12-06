@@ -6,6 +6,7 @@
 [![Лицензия: GPL-3.0](https://img.shields.io/badge/лицензия-GPL--3.0-2EA44F?style=flat-square)](./LICENSE)
 
 > **Язык:** [English](./README.md) | [Українська](./README.uk.md) | Русский
+<img width="1110" height="672" alt="image" src="https://github.com/user-attachments/assets/d3b4194c-1325-43d5-a7a6-7d64dbb87026" />
 
 UMDF2 HID-минидрайвер для Windows 10/11 x64 и настольное приложение **Stadia Rumble Studio** для **Google Stadia Controller** (Bluetooth LE и USB). Определяет геймпад в играх как стандартный **Xbox Wireless Controller (XInput)** с полноценной вибрацией обоих моторов, автономными драйверными профилями (`0xE2`, `0xE3`) и телеметрией BLE в реальном времени (`0xE1`).
 
