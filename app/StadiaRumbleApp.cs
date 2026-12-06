@@ -43,16 +43,44 @@ namespace StadiaRumble
             catch { }
 
             bool forceClassic = false;
+            bool chooseBrowser = false;
+            string requestedBrowser = null;
             if (args != null)
             {
                 for (int i = 0; i < args.Length; i++)
                 {
-                    string a = (args[i] ?? "").Trim().ToLowerInvariant();
+                    string raw = (args[i] ?? "").Trim();
+                    string a = raw.ToLowerInvariant();
                     if (a == "--classic" || a == "/classic" || a == "-classic" || a == "--winforms")
                     {
                         forceClassic = true;
                     }
+                    else if (a == "--choose-browser" || a == "--select-browser" || a == "/choose-browser")
+                    {
+                        chooseBrowser = true;
+                    }
+                    else if (a == "--browser" || a == "/browser" || a == "-browser")
+                    {
+                        if (i + 1 < args.Length)
+                        {
+                            requestedBrowser = (args[++i] ?? "").Trim().Trim('"');
+                        }
+                    }
+                    else if (a.StartsWith("--browser=") || a.StartsWith("/browser:") || a.StartsWith("-browser="))
+                    {
+                        int sep = raw.IndexOf('=');
+                        if (sep < 0) sep = raw.IndexOf(':');
+                        if (sep >= 0 && sep + 1 < raw.Length)
+                        {
+                            requestedBrowser = raw.Substring(sep + 1).Trim().Trim('"');
+                        }
+                    }
                 }
+            }
+
+            if (!string.IsNullOrEmpty(requestedBrowser))
+            {
+                LocalWebStudioHost.SavePreferredBrowser(requestedBrowser);
             }
 
             bool createdNew = false;
@@ -76,7 +104,19 @@ namespace StadiaRumble
                     try { SetProcessDPIAware(); } catch { }
                     I18n.LoadFromRegistry();
 
-                    if (!forceClassic && LocalWebStudioHost.TryRun(wakeEvent))
+                    if (!forceClassic && chooseBrowser)
+                    {
+                        Application.EnableVisualStyles();
+                        Application.SetCompatibleTextRenderingDefault(false);
+                        string chosen = LocalWebStudioHost.ShowBrowserPickerDialog();
+                        if (chosen == null)
+                        {
+                            return;
+                        }
+                        requestedBrowser = chosen;
+                    }
+
+                    if (!forceClassic && LocalWebStudioHost.TryRun(wakeEvent, requestedBrowser))
                     {
                         return;
                     }
@@ -7219,10 +7259,11 @@ namespace StadiaRumble
             public long ClosingTicks;
         }
 
-        public static bool TryRun(EventWaitHandle wakeEvent)
+        public static bool TryRun(EventWaitHandle wakeEvent, string browserOverride = null)
         {
             string webDir = FindWebAssetsDir();
-            string browserExe = FindChromiumAppBrowser();
+            string pref = ResolveBrowserPreference(browserOverride);
+            string browserExe = FindChromiumAppBrowser(pref);
             if (string.IsNullOrEmpty(webDir) || string.IsNullOrEmpty(browserExe))
             {
                 return false;
@@ -7301,14 +7342,20 @@ namespace StadiaRumble
                 Process browserProc = null;
                 try
                 {
+                    string exeName = Path.GetFileNameWithoutExtension(browserExe) ?? "browser";
+                    bool isEdge = exeName.Equals("msedge", StringComparison.OrdinalIgnoreCase);
+                    string profileFolder = isEdge
+                        ? "StadiaRumble\\WebAppProfile"
+                        : ("StadiaRumble\\WebAppProfile-" + Regex.Replace(exeName.ToLowerInvariant(), "[^a-z0-9_-]", "_"));
                     string profileDir = Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                        "StadiaRumble\\WebAppProfile");
+                        profileFolder);
                     try { Directory.CreateDirectory(profileDir); } catch { }
 
+                    string extraFlags = isEdge ? " --disable-features=msEdgeSidebarV2" : "";
                     string launchArgs = string.Format(CultureInfo.InvariantCulture,
-                        "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1360,880 --new-window --no-first-run --no-default-browser-check --disable-features=msEdgeSidebarV2",
-                        prefix, profileDir);
+                        "--app=\"{0}\" --user-data-dir=\"{1}\" --window-size=1360,880 --new-window --no-first-run --no-default-browser-check{2}",
+                        prefix, profileDir, extraFlags);
 
                     ProcessStartInfo psi = new ProcessStartInfo();
                     psi.FileName = browserExe;
@@ -7339,7 +7386,7 @@ namespace StadiaRumble
                     if (exited)
                     {
                         bool pinged = Interlocked.Read(ref session.HasClientPinged) != 0;
-                        if (!pinged && ((now - startTicks) * 1000.0 / freq) >= 4500.0)
+                        if (!pinged && ((now - startTicks) * 1000.0 / freq) >= 15000.0)
                         {
                             break;
                         }
@@ -7577,46 +7624,297 @@ namespace StadiaRumble
             return null;
         }
 
-        private static string FindChromiumAppBrowser()
+        private const string BrowserRegSubKey = @"Software\StadiaRumble";
+        private const string BrowserRegValueName = "PreferredBrowser";
+
+        private sealed class BrowserCandidate
+        {
+            public string Key;
+            public string DisplayName;
+            public string ExePath;
+        }
+
+        public static string LoadPreferredBrowser()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(BrowserRegSubKey, false))
+                {
+                    if (key != null)
+                    {
+                        object val = key.GetValue(BrowserRegValueName);
+                        if (val != null)
+                        {
+                            string s = val.ToString().Trim();
+                            if (!string.IsNullOrEmpty(s)) return s;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return "auto";
+        }
+
+        public static void SavePreferredBrowser(string browserPref)
+        {
+            try
+            {
+                string clean = (browserPref ?? "").Trim().Trim('"');
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(BrowserRegSubKey))
+                {
+                    if (key == null) return;
+                    if (string.IsNullOrEmpty(clean) || clean.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (key.GetValue(BrowserRegValueName) != null)
+                        {
+                            key.DeleteValue(BrowserRegValueName, false);
+                        }
+                    }
+                    else
+                    {
+                        key.SetValue(BrowserRegValueName, clean, RegistryValueKind.String);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private static string ResolveBrowserPreference(string cliOverride)
+        {
+            if (!string.IsNullOrEmpty(cliOverride)) return cliOverride;
+            string envPref = (Environment.GetEnvironmentVariable("STADIA_RUMBLE_BROWSER") ?? "").Trim().Trim('"');
+            if (!string.IsNullOrEmpty(envPref)) return envPref;
+            return LoadPreferredBrowser();
+        }
+
+        private static string FindBrowserByKey(string key)
         {
             string pf86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? "";
             string pf64 = Environment.GetEnvironmentVariable("ProgramFiles") ?? "";
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-            string[] paths = new string[]
+            string[] paths;
+            string appKey;
+            switch ((key ?? "").ToLowerInvariant())
             {
-                Path.Combine(pf86, @"Microsoft\Edge\Application\msedge.exe"),
-                Path.Combine(pf64, @"Microsoft\Edge\Application\msedge.exe"),
-                Path.Combine(local, @"Microsoft\Edge\Application\msedge.exe"),
-                Path.Combine(pf64, @"Google\Chrome\Application\chrome.exe"),
-                Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe"),
-                Path.Combine(local, @"Google\Chrome\Application\chrome.exe")
-            };
+                case "chrome":
+                    paths = new string[]
+                    {
+                        Path.Combine(pf64, @"Google\Chrome\Application\chrome.exe"),
+                        Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe"),
+                        Path.Combine(local, @"Google\Chrome\Application\chrome.exe")
+                    };
+                    appKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe";
+                    break;
+                case "edge":
+                case "msedge":
+                    paths = new string[]
+                    {
+                        Path.Combine(pf86, @"Microsoft\Edge\Application\msedge.exe"),
+                        Path.Combine(pf64, @"Microsoft\Edge\Application\msedge.exe"),
+                        Path.Combine(local, @"Microsoft\Edge\Application\msedge.exe")
+                    };
+                    appKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe";
+                    break;
+                case "brave":
+                    paths = new string[]
+                    {
+                        Path.Combine(pf64, @"BraveSoftware\Brave-Browser\Application\brave.exe"),
+                        Path.Combine(pf86, @"BraveSoftware\Brave-Browser\Application\brave.exe"),
+                        Path.Combine(local, @"BraveSoftware\Brave-Browser\Application\brave.exe")
+                    };
+                    appKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\brave.exe";
+                    break;
+                case "vivaldi":
+                    paths = new string[]
+                    {
+                        Path.Combine(local, @"Vivaldi\Application\vivaldi.exe"),
+                        Path.Combine(pf64, @"Vivaldi\Application\vivaldi.exe"),
+                        Path.Combine(pf86, @"Vivaldi\Application\vivaldi.exe")
+                    };
+                    appKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\vivaldi.exe";
+                    break;
+                default:
+                    return null;
+            }
+
             for (int i = 0; i < paths.Length; i++)
             {
                 if (!string.IsNullOrEmpty(paths[i]) && File.Exists(paths[i])) return paths[i];
             }
 
-            string[] appKeys = new string[]
+            try
             {
-                @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe",
-                @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe"
-            };
-            for (int i = 0; i < appKeys.Length; i++)
-            {
-                try
+                using (RegistryKey reg = Registry.LocalMachine.OpenSubKey(appKey))
                 {
-                    using (RegistryKey key = Registry.LocalMachine.OpenSubKey(appKeys[i]))
+                    if (reg != null)
                     {
-                        if (key != null)
-                        {
-                            object val = key.GetValue(null);
-                            string p = val != null ? val.ToString().Trim('"') : "";
-                            if (!string.IsNullOrEmpty(p) && File.Exists(p)) return p;
-                        }
+                        object val = reg.GetValue(null);
+                        string p = val != null ? val.ToString().Trim('"') : "";
+                        if (!string.IsNullOrEmpty(p) && File.Exists(p)) return p;
                     }
                 }
-                catch { }
+            }
+            catch { }
+            return null;
+        }
+
+        private static List<BrowserCandidate> DetectInstalledBrowsers()
+        {
+            string[][] defs = new string[][]
+            {
+                new string[] { "edge", "Microsoft Edge" },
+                new string[] { "chrome", "Google Chrome" },
+                new string[] { "brave", "Brave" },
+                new string[] { "vivaldi", "Vivaldi" }
+            };
+            List<BrowserCandidate> list = new List<BrowserCandidate>();
+            for (int i = 0; i < defs.Length; i++)
+            {
+                string exe = FindBrowserByKey(defs[i][0]);
+                if (!string.IsNullOrEmpty(exe))
+                {
+                    BrowserCandidate c = new BrowserCandidate();
+                    c.Key = defs[i][0];
+                    c.DisplayName = defs[i][1];
+                    c.ExePath = exe;
+                    list.Add(c);
+                }
+            }
+            return list;
+        }
+
+        public static string ShowBrowserPickerDialog()
+        {
+            List<BrowserCandidate> detected = DetectInstalledBrowsers();
+            string current = LoadPreferredBrowser();
+
+            using (Form dlg = new Form())
+            {
+                dlg.Text = "Stadia Rumble - Select Browser";
+                dlg.FormBorderStyle = FormBorderStyle.FixedDialog;
+                dlg.MaximizeBox = false;
+                dlg.MinimizeBox = false;
+                dlg.StartPosition = FormStartPosition.CenterScreen;
+                dlg.ClientSize = new Size(460, 175);
+
+                Label lbl = new Label();
+                lbl.Text = "Choose the Chromium browser used to open Stadia Rumble Studio:";
+                lbl.Location = new Point(16, 16);
+                lbl.Size = new Size(428, 22);
+                dlg.Controls.Add(lbl);
+
+                ComboBox combo = new ComboBox();
+                combo.DropDownStyle = ComboBoxStyle.DropDownList;
+                combo.Location = new Point(16, 44);
+                combo.Size = new Size(340, 26);
+
+                List<string> values = new List<string>();
+                combo.Items.Add("Auto (Default)");
+                values.Add("auto");
+
+                for (int i = 0; i < detected.Count; i++)
+                {
+                    combo.Items.Add(detected[i].DisplayName + " (" + Path.GetFileName(detected[i].ExePath) + ")");
+                    values.Add(detected[i].Key);
+                }
+
+                int selectedIdx = 0;
+                for (int i = 0; i < values.Count; i++)
+                {
+                    if (values[i].Equals(current, StringComparison.OrdinalIgnoreCase))
+                    {
+                        selectedIdx = i;
+                        break;
+                    }
+                }
+                if (selectedIdx == 0 && !string.IsNullOrEmpty(current) && !current.Equals("auto", StringComparison.OrdinalIgnoreCase) && File.Exists(current))
+                {
+                    combo.Items.Add("Custom: " + current);
+                    values.Add(current);
+                    selectedIdx = values.Count - 1;
+                }
+                combo.SelectedIndex = selectedIdx;
+                dlg.Controls.Add(combo);
+
+                Button browseBtn = new Button();
+                browseBtn.Text = "Browse...";
+                browseBtn.Location = new Point(364, 43);
+                browseBtn.Size = new Size(80, 26);
+                browseBtn.Click += (s, e) =>
+                {
+                    using (OpenFileDialog ofd = new OpenFileDialog())
+                    {
+                        ofd.Filter = "Browser executable (*.exe)|*.exe";
+                        ofd.Title = "Select Chromium Browser Executable";
+                        if (ofd.ShowDialog(dlg) == DialogResult.OK && File.Exists(ofd.FileName))
+                        {
+                            combo.Items.Add("Custom: " + ofd.FileName);
+                            values.Add(ofd.FileName);
+                            combo.SelectedIndex = values.Count - 1;
+                        }
+                    }
+                };
+                dlg.Controls.Add(browseBtn);
+
+                Label hint = new Label();
+                hint.Text = "Saved to HKCU\\Software\\StadiaRumble\\PreferredBrowser (or pass --browser chrome|edge|brave|vivaldi|<path>).";
+                hint.ForeColor = Color.DimGray;
+                hint.Location = new Point(16, 80);
+                hint.Size = new Size(428, 34);
+                dlg.Controls.Add(hint);
+
+                Button okBtn = new Button();
+                okBtn.Text = "OK";
+                okBtn.DialogResult = DialogResult.OK;
+                okBtn.Location = new Point(280, 128);
+                okBtn.Size = new Size(78, 30);
+                dlg.Controls.Add(okBtn);
+
+                Button cancelBtn = new Button();
+                cancelBtn.Text = "Cancel";
+                cancelBtn.DialogResult = DialogResult.Cancel;
+                cancelBtn.Location = new Point(366, 128);
+                cancelBtn.Size = new Size(78, 30);
+                dlg.Controls.Add(cancelBtn);
+
+                dlg.AcceptButton = okBtn;
+                dlg.CancelButton = cancelBtn;
+
+                if (dlg.ShowDialog() != DialogResult.OK || combo.SelectedIndex < 0)
+                {
+                    return null;
+                }
+                string chosen = values[combo.SelectedIndex];
+                SavePreferredBrowser(chosen);
+                return chosen;
+            }
+        }
+
+        private static string FindChromiumAppBrowser(string preference = null)
+        {
+            string pref = (preference ?? "").Trim().Trim('"');
+            if (!string.IsNullOrEmpty(pref) && !pref.Equals("auto", StringComparison.OrdinalIgnoreCase))
+            {
+                if (File.Exists(pref))
+                {
+                    return pref;
+                }
+                string preferredExe = FindBrowserByKey(pref);
+                if (!string.IsNullOrEmpty(preferredExe))
+                {
+                    return preferredExe;
+                }
+            }
+
+            string[] fallbackOrder = new string[] { "edge", "chrome", "brave", "vivaldi" };
+            for (int i = 0; i < fallbackOrder.Length; i++)
+            {
+                string exe = FindBrowserByKey(fallbackOrder[i]);
+                if (!string.IsNullOrEmpty(exe))
+                {
+                    return exe;
+                }
             }
             return null;
         }
