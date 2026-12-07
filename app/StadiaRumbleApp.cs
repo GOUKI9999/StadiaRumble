@@ -912,7 +912,8 @@ namespace StadiaRumble
         Uk = 0,
         En = 1,
         De = 2,
-        Ru = 3
+        Ru = 3,
+        Zh = 4
     }
 
     internal static class I18n
@@ -920,13 +921,278 @@ namespace StadiaRumble
         private const string RegSubKey = @"Software\StadiaRumble";
         public static AppLanguage Current = AppLanguage.Uk;
 
-        public static string T(string uk, string en, string de, string ru)
+        private static readonly Dictionary<string, string> ZhByEn = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            { "Choose Browser — Stadia Rumble Studio", "选择浏览器 — Stadia Rumble Studio" },
+            { "Select a Chromium browser for Local Web Studio:", "为本地 Web Studio 选择 Chromium 浏览器：" },
+            { "Browse .exe...", "浏览 .exe..." },
+            { "Auto", "自动" },
+            { "Cancel", "取消" },
+            { "Launch", "启动" },
+            { "Current mode: Auto-detect (each browser uses an isolated WebAppProfile-<slug> folder).", "当前模式：自动检测（每个浏览器使用独立的 WebAppProfile-<slug> 目录）。" },
+            { "Saved browser: {0} (isolated WebAppProfile-<slug>).", "已保存浏览器：{0}（独立目录 WebAppProfile-<slug>）。" },
+            { "Select Chromium browser executable", "选择 Chromium 浏览器可执行文件" },
+            { "none", "无" },
+            { "Virtual LS movement", "虚拟左摇杆移动" },
+            { "Virtual RS movement", "虚拟右摇杆移动" },
+            { "Left motor test (Strong)", "左马达测试（强震）" },
+            { "Right motor test (Weak)", "右马达测试（弱震）" },
+            { "L2 pressed", "已按下 L2" },
+            { "R2 pressed", "已按下 R2" },
+            { "L1 pressed", "已按下 L1" },
+            { "R1 pressed", "已按下 R1" },
+            { "Options pressed", "已按下 Options" },
+            { "Menu pressed", "已按下 Menu" },
+            { "Stadia pressed", "已按下 Stadia" },
+            { "Assistant pressed", "已按下 Assistant" },
+            { "Capture pressed", "已按下 Capture" },
+            { "Y pressed", "已按下 Y" },
+            { "X pressed", "已按下 X" },
+            { "B pressed", "已按下 B" },
+            { "A pressed", "已按下 A" },
+            { "D-Pad Left", "方向键 左" },
+            { "D-Pad Right", "方向键 右" },
+            { "D-Pad Up", "方向键 上" },
+            { "D-Pad Down", "方向键 下" },
+            { "Interactive gamepad: click buttons, drag sticks, or click a grip for rumble", "交互式手柄：点击按键、拖动摇杆，或点击握把测试震动" },
+            { "Stadia gamepad not found — virtual clicks & preview active", "未检测到 Stadia 手柄 — 当前为虚拟点击与预览模式" },
+            { "0xE1: {0} · Motors L={1} R={2} · BLE RTT={3} ms · Deadzone: {4}%", "0xE1: {0} · 马达 L={1} R={2} · BLE 延迟={3} ms · 死区: {4}%" },
+            { "Connected via XInput · waiting for driver HID report", "已通过 XInput 连接 · 等待驱动 HID 报告" },
+            { "1. BLE Signal Stability (RSSI, dBm)", "1. BLE 信号稳定性 (RSSI, dBm)" },
+            { "2. BLE / ACK Response Latency (ms)", "2. BLE / ACK 响应延迟 (ms)" },
+            { "ms", "ms" },
+            { "3. Successful & Failed Writes per Interval", "3. 区间内写入成功与失败次数" },
+            { "Fails", "失败" },
+            { "Battery Discharge History Line Chart (% · Feature Report 0xE1)", "电池放电历史折线图 (% · 特征报告 0xE1)" },
+            { "Stadia Rumble Studio v1.0.15 (BLE · Macros 0xE3 · Turbo 0xE2)", "Stadia Rumble Studio v1.0.15 (BLE · 宏 0xE3 · 连发 0xE2)" },
+            { "Stadia Rumble Studio v1.0.15 started (standalone 0xE3 macros & 0xE2 Turbo in winstadia.dll).", "Stadia Rumble Studio v1.0.15 已启动（独立 0xE3 宏与 0xE2 硬件连发运行于 winstadia.dll）。" },
+            { "XInput Slot (Auto): #{0}", "XInput 槽位（自动）：#{0}" },
+            { "XInput Slot (Pinned): #{0}", "XInput 槽位（固定）：#{0}" },
+            { "m", "分" },
+            { "Now", "现在" },
+            { "Interface language switched to English.", "界面语言已切换为简体中文。" },
+            { "Browser", "浏览器" },
+            { "Selected Web Studio browser: {0}", "已选择 Web Studio 浏览器：{0}" },
+            { "Selected & pinned XInput slot #{0}", "已选择并固定 XInput 槽位 #{0}" },
+            { "Click test: Left Strong motor 85%", "点击测试：左强震马达 85%" },
+            { "Click test: Right Weak motor 85%", "点击测试：右弱震马达 85%" },
+            { "Motor gain saved to driver!", "马达增益已保存到驱动！" },
+            { "Rumble stopped manually.", "已手动停止震动。" },
+            { "Waiting for 0xE2 driver connection…", "正在等待 0xE2 驱动连接..." },
+            { "Resume", "继续" },
+            { "Pause", "暂停" },
+            { "All settings applied and saved to driver registry!", "所有设置已应用并保存到驱动注册表！" },
+            { "Opened Stadia Rumble Studio WebUSB console in browser.", "已在浏览器中打开 Stadia Rumble Studio WebUSB 控制台。" },
+            { "Custom hotkey updated: {0}", "自定义快捷键已更新：{0}" },
+            { "Turbo updated", "连发设置已更新" },
+            { "Turbo mode changed", "连发模式已切换" },
+            { "Hz", "Hz" },
+            { "Turbo speed changed — click \"Save Turbo to driver\" to apply.", "连发频率已更改 — 请点击“保存连发到驱动”以应用。" },
+            { "Turbo buttons updated", "连发按键已更新" },
+            { "Turbo settings saved to driver", "连发设置已保存到驱动" },
+            { "Turbo settings persisted inside driver (0xE2) — safe to close this window.", "连发设置已持久化到驱动 (0xE2) — 现在可以安全关闭此窗口。" },
+            { "All Turbo buttons cleared", "已清除所有连发按键" },
+            { "Unsaved changes — click \"Apply & save to driver (0xE2)\" to persist.", "有未保存的更改 — 请点击“应用并保存到驱动 (0xE2)”以持久化。" },
+            { "⌨ Press any key…", "请按任意键..." },
+            { "Press a key or Ctrl/Alt/Shift + key now (Esc = cancel, or choose a preset on the right).", "请立即按下按键或 Ctrl/Alt/Shift + 按键（Esc 取消，或在右侧选择预设）。" },
+            { "Set", "设置" },
+            { "✓ Active for {0}: {1} · Click button to record key or pick preset on the right.", "已为 {0} 启用：{1} · 点击按钮录制按键或在右侧选择预设。" },
+            { "Tip: select \"Custom Hotkey\" in Assistant or Capture above to trigger this key.", "提示：在上方 Assistant 或 Capture 下拉框中选择“自定义快捷键”即可触发此按键。" },
+            { "Key '{0}' has no standard HID keyboard scancode — press another or pick a preset.", "按键 '{0}' 没有标准 HID 键盘扫描码 — 请按其他按键或选择预设。" },
+            { "Hardware Turbo disabled in driver", "驱动内硬件连发已禁用" },
+            { "Active Turbo", "当前启用连发" },
+            { "Polling & latency spike counters reset.", "轮询率与延迟抖动计数已重置。" },
+            { "Auto XInput enabled -> #{0} (Wireless)", "已启用自动 XInput -> #{0}（无线）" },
+            { "Auto XInput enabled -> #{0}", "已启用自动 XInput -> #{0}" },
+            { "Auto XInput Slot -> #{0} (Wireless)", "自动 XInput 槽位 -> #{0}（无线）" },
+            { "Auto XInput Slot -> #{0}", "自动 XInput 槽位 -> #{0}" },
+            { "Controller connected to XInput slot #{0}.", "手柄已连接到 XInput 槽位 #{0}。" },
+            { "Controller disconnected from XInput slot #{0}.", "手柄已从 XInput 槽位 #{0} 断开。" },
+            { "[SPIKE] Active input spike {0:F1} ms (Writes={1}, Fails={2})", "[抖动] 活动输入延迟尖峰 {0:F1} ms (写入={1}, 失败={2})" },
+            { "[ERR] GATT rumble failure: 0x{0:X8} (Fails={1})", "[错误] GATT 震动写入失败：0x{0:X8} (失败={1})" },
+            { "[TURBO] Controller toggled hardware Turbo (winstadia.dll): {0}", "[连发] 手柄已切换硬件连发 (winstadia.dll)：{0}" },
+            { "Disabled (none)", "禁用（无）" },
+            { "Play / Pause (Media)", "播放 / 暂停（媒体）" },
+            { "Windows Screenshot (Win+PrtSc)", "Windows 截屏 (Win+PrtSc)" },
+            { "Steam / Game Screenshot (F12)", "Steam / 游戏截屏 (F12)" },
+            { "Xbox Game Bar (Win+G)", "Xbox Game Bar (Win+G)" },
+            { "Record 30s Clip (Win+Alt+G)", "录制 30 秒片段 (Win+Alt+G)" },
+            { "Next Track (Media Next)", "下一曲（媒体）" },
+            { "Mute Audio (Volume Mute)", "静音（音量静音）" },
+            { "Custom Hotkey", "自定义快捷键" },
+            { "Standalone 0xE3 macros & 0xE2 Turbo inside winstadia.dll + BLE tuning & dump analyzer", "winstadia.dll 内置独立 0xE3 宏与 0xE2 硬件连发 + BLE 调优与日志分析器" },
+            { "Auto Test (5s)", "自动测试 (5秒)" },
+            { "Save Log (.txt)", "保存日志 (.txt)" },
+            { "Reset", "重置" },
+            { "Motors", "马达" },
+            { "Power", "电量" },
+            { "Tuning", "调优" },
+            { "Macro/Turbo", "宏/连发" },
+            { "Dumps", "诊断日志" },
+            { "MOTOR GAIN & BALANCE (0xE2 IN DRIVER)", "马达增益与平衡（驱动内 0xE2）" },
+            { "Applied directly inside winstadia.dll for ALL games and stored in the Windows registry.", "直接在 winstadia.dll 中对所有游戏生效，并保存到 Windows 注册表。" },
+            { "Left motor (Strong / low frequency)", "左马达（强震 / 低频）" },
+            { "Right motor (Weak / high frequency)", "右马达（弱震 / 高频）" },
+            { "Link sliders (left = right)", "联动滑块（左 = 右）" },
+            { "Save motor gain to driver (0xE2)", "保存马达增益到驱动 (0xE2)" },
+            { "RUMBLE TEST & BLE STRESS CHECK", "震动测试与 BLE 压力检查" },
+            { "Pulse 1.5s", "脉冲 1.5秒" },
+            { "BLE Sweep", "BLE 扫频" },
+            { "Hold", "持续震动" },
+            { "STOP RUMBLE", "停止震动" },
+            { "LIVE BLE RSSI & LATENCY MONITOR", "实时 BLE 信号与延迟监控" },
+            { "BLE stress test (sweep)", "BLE 压力测试（扫频）" },
+            { "Clear", "清空" },
+            { "BATTERY LEVEL & POWER TELEMETRY", "电池电量与功耗遥测" },
+            { "Refresh Windows BLE", "刷新 Windows BLE" },
+            { "Reset chart history", "重置图表历史" },
+            { "DRIVER STICK & TRIGGER TUNING (0xE2)", "驱动级摇杆与扳机调优 (0xE2)" },
+            { "Stick deadzone (anti-drift)", "摇杆死区（防漂移）" },
+            { "Trigger deadzone L2/R2", "扳机死区 L2/R2" },
+            { "Trigger max cap (Hair-Trigger)", "扳机上限（快速扳机）" },
+            { "Swap left and right sticks (Swap LS ↔ RS)", "交换左右摇杆 (LS <-> RS)" },
+            { "Invert LY axis", "反转左摇杆 Y 轴" },
+            { "Invert RY axis", "反转右摇杆 Y 轴" },
+            { "BLE RUMBLE PACING PATCH (ANTI-STUTTER)", "BLE 震动节流补丁（防卡顿）" },
+            { "Fast (25ms)", "快速 (25ms)" },
+            { "Balanced (40ms)", "均衡 (40ms)" },
+            { "Smooth (55ms)", "平滑 (55ms)" },
+            { "Min BLE GATT interval (ms)", "最小 BLE GATT 间隔 (ms)" },
+            { "Post-ACK write gap (ms)", "ACK 后写入间隔 (ms)" },
+            { "Motor delta threshold (MinDelta)", "马达变化阈值 (MinDelta)" },
+            { "Apply & save to driver (0xE2)", "应用并保存到驱动 (0xE2)" },
+            { "Reset defaults", "恢复默认" },
+            { "Export patch (.bin/.reg)", "导出补丁 (.bin/.reg)" },
+            { "Open WebUSB Patcher", "打开 WebUSB 配置器" },
+            { "Applied directly in winstadia.dll and saved in Windows Registry for automatic reload.", "直接在 winstadia.dll 中生效并保存到 Windows 注册表，重启后自动加载。" },
+            { "AUTONOMOUS DRIVER MACROS & TURBO (0xE3 · 0xE2)", "驱动级独立宏与硬件连发 (0xE3 · 0xE2)" },
+            { "Configure once & close [X] completely: winstadia.dll emits HID keyboard & media reports\r\ndirectly in Windows and persists across reboots with ZERO background apps!", "配置一次即可彻底关闭 [X]：winstadia.dll 直接向 Windows 发送 HID 键盘与媒体报告，\r\n重启后依然持久生效，无需任何后台常驻程序！" },
+            { "DRIVER HOTKEY MACROS (ASSISTANT · CAPTURE · D-PAD)", "驱动级快捷键宏 (ASSISTANT · CAPTURE · 方向键)" },
+            { "Enable standalone Assistant, Capture & D-Pad macros", "启用独立的 Assistant、Capture 与方向键宏" },
+            { "Assistant (•••) tap:", "轻按 Assistant (•••)：" },
+            { "Capture ([●]) press:", "按下 Capture ([●])：" },
+            { "Custom Hotkey:", "自定义快捷键：" },
+            { "Assistant + D-Pad: Up/Down = Volume +/- · Left/Right = Prev/Next Track", "Assistant + 方向键：上/下 = 音量 +/- · 左/右 = 上一曲/下一曲" },
+            { "Save macros to driver (0xE3)", "保存宏到驱动 (0xE3)" },
+            { "Presets…", "预设..." },
+            { "Click this button, then press any key or Ctrl/Alt/Shift + key on your keyboard. Press Esc to cancel.", "点击此按钮后，在键盘上按任意键或 Ctrl/Alt/Shift + 组合键。按 Esc 取消。" },
+            { "Quickly pick a popular hotkey or combo without typing.", "无需输入，快速选择常用快捷键或组合键。" },
+            { "Triggers on release of Assistant (•••) unless used in a D-Pad or Turbo combo.", "松开 Assistant (•••) 时触发（若用于方向键或连发组合则不触发）。" },
+            { "Hair-Trigger: 70% means L2/R2 reaches full 100% in-game press at 70% physical travel.", "快速扳机：70% 表示 L2/R2 按下 70% 物理行程时即在游戏中达到 100% 满量程。" },
+            { "MinDelta: ignores tiny rumble steps <N/255 to avoid saturating Bluetooth LE. Recommended: 8.", "MinDelta：忽略小于 N/255 的微小震动变化，避免拥塞蓝牙 LE。推荐值：8。" },
+            { "Once saved to 0xE3, hotkeys & media combos work across all games even when Studio is completely closed.", "保存到 0xE3 后，即使完全关闭 Studio，快捷键与媒体组合键也能在所有游戏中生效。" },
+            { "DRIVER-LEVEL HARDWARE TURBO (winstadia.dll · 0xE2)", "驱动级硬件连发 (winstadia.dll · 0xE2)" },
+            { "Click [A..RS] pills below OR hold Assistant (•••) + button on controller to toggle rapid-fire inside the driver.", "点击下方 [A..RS] 按钮，或在手柄上按住 Assistant (•••) + 对应按键即可在驱动内切换连发。" },
+            { "Enable hardware Turbo (Assistant + button combo inside winstadia.dll)", "启用硬件连发（winstadia.dll 内置 Assistant + 按键组合）" },
+            { "Hold mode: fire Turbo only while holding Assistant + button (off = Toggle on/off)", "按住模式：仅在按住 Assistant + 按键时连发（关闭 = 切换开关模式）" },
+            { "Rapid-fire cadence (Hz)", "连发频率 (Hz)" },
+            { "Save Turbo to driver", "保存连发到驱动" },
+            { "Clear all", "全部清除" },
+            { "Turbo settings persist inside the driver (0xE2) and stay active after completely closing this app.", "连发设置持久化保存在驱动 (0xE2) 中，完全关闭本应用后依然有效。" },
+            { "CRASH DUMP ANALYZER & DIAGNOSTIC LOG", "崩溃转储分析器与诊断日志" },
+            { "Scan Windows dumps", "扫描 Windows 日志" },
+            { "Analyze .txt log", "分析 .txt 日志" },
+            { "Copy log", "复制日志" },
+            { "[DUMP] Scanning Windows Event Log, WUDFHost & install.log…", "[诊断] 正在扫描 Windows 事件日志、WUDFHost 与 install.log..." },
+            { "1) Bluetooth Support Service (bthserv) is stopped — run 'sc start bthserv' in elevated PowerShell.", "1) 蓝牙支持服务 (bthserv) 已停止 — 请在管理员 PowerShell 中运行 'sc start bthserv'。" },
+            { "2) Found UMDF/WUDFHost fault in Windows Event Log — reinstall driver via elevated install.bat.", "2) 在 Windows 事件日志中发现 UMDF/WUDFHost 故障 — 请以管理员身份运行 install.bat 重装驱动。" },
+            { "No WUDFHost driver crashes found. bthserv service is active.", "未发现 WUDFHost 驱动崩溃。bthserv 服务正常运行。" },
+            { "[DUMP] Scan complete: ", "[诊断] 扫描完成：" },
+            { "Select .txt dump or error log for automatic analysis", "选择 .txt 转储或错误日志进行自动分析" },
+            { "Detected 0x80070005 (GATT Access Denied): re-pair Stadia Controller via Bluetooth and run elevated install.bat.", "检测到 0x80070005（GATT 拒绝访问）：请重新通过蓝牙配对 Stadia 手柄并以管理员身份运行 install.bat。" },
+            { "Detected GATT disconnect (0x80000013): check controller battery charge and move closer to the Bluetooth adapter.", "检测到 GATT 断开 (0x80000013)：请检查手柄电量并靠近蓝牙适配器。" },
+            { "Detected 0xC00000BB: outdated winstadia.dll detected. Run install.bat from release 1.0.15.", "检测到 0xC00000BB：当前为旧版 winstadia.dll。请运行 1.0.15 版本的 install.bat。" },
+            { "Detected WUDFHost (UMDF) fault: reconnect controller and run install.bat to repair the driver.", "检测到 WUDFHost (UMDF) 故障：请重新连接手柄并运行 install.bat 修复驱动。" },
+            { "Detected BLE latency spikes (>45ms): select 'Smooth (55ms)' preset in Tuning tab.", "检测到 BLE 延迟尖峰 (>45ms)：请在“调优”选项卡中选择“平滑 (55ms)”预设。" },
+            { "No critical driver faults detected in '{0}'.", "在 '{0}' 中未检测到严重驱动故障。" },
+            { "Saved configuration patch (.bin and .reg): {0}", "已保存配置补丁（.bin 与 .reg）：{0}" },
+            { "Created patch files:\n", "已创建补丁文件：\n" },
+            { "Patch 0xE2 Ready", "0xE2 补丁已就绪" },
+            { "Loaded 0xE2 driver config: Strong={0}%, Weak={1}%, StickDZ={2}%, BLE={3}ms, Turbo={4} Hz", "已加载 0xE2 驱动配置：强震={0}%, 弱震={1}%, 摇杆死区={2}%, BLE={3}ms, 连发={4} Hz" },
+            { "Loaded standalone macro profile from driver (0xE3).", "已从驱动加载独立宏配置 (0xE3)。" },
+            { "Stadia Rumble driver HID device not found.\nConnect the controller to save macros to 0xE3.", "未找到 Stadia Rumble 驱动 HID 设备。\n请连接手柄以将宏保存到 0xE3。" },
+            { "Driver Macros (0xE3)", "驱动宏 (0xE3)" },
+            { "[ERR] HidD_SetFeature(0xE3) Win32={0} — run install.bat as Administrator to update winstadia.dll.", "[错误] HidD_SetFeature(0xE3) Win32={0} — 请以管理员身份运行 install.bat 更新 winstadia.dll。" },
+            { "Installed winstadia.dll does not support 0xE3 yet.\nRun install.bat as Administrator to rebuild and update the driver.", "当前安装的 winstadia.dll 尚不支持 0xE3。\n请以管理员身份运行 install.bat 重新编译并更新驱动。" },
+            { "Update Driver (0xE3)", "更新驱动 (0xE3)" },
+            { "[MACRO] Macros saved inside winstadia.dll (0xE3) — safe to close Studio completely!", "[宏] 宏已保存到 winstadia.dll (0xE3) — 现在可以完全关闭 Studio！" },
+            { "Stadia Rumble driver HID device not found.\nMake sure the driver is installed and the controller is connected.", "未找到 Stadia Rumble 驱动 HID 设备。\n请确认已安装驱动并连接手柄。" },
+            { "Driver Settings", "驱动设置" },
+            { "[ERR] HidD_SetFeature(0xE2) Win32 error={0}. Reinstall driver 1.0.15 via install.bat.", "[错误] HidD_SetFeature(0xE2) Win32 错误={0}。请通过 install.bat 重装 1.0.15 驱动。" },
+            { "Write error 0xE2 (code {0}) — run install.bat!", "0xE2 写入错误（代码 {0}）— 请运行 install.bat！" },
+            { "Driver rejected 0xE2 config.\nRun install.bat as Administrator to install driver 1.0.15.", "驱动拒绝了 0xE2 配置。\n请以管理员身份运行 install.bat 安装 1.0.15 驱动。" },
+            { "Update Driver (install.bat)", "更新驱动 (install.bat)" },
+            { "Saved inside driver (0xE2) & Windows Registry!", "已保存到驱动 (0xE2) 与 Windows 注册表！" },
+            { "Applied BLE preset", "已应用 BLE 预设" },
+            { "Reset settings to defaults", "已恢复默认设置" },
+            { "Connected · {0}", "已连接 · {0}" },
+            { "Slot #{0} empty (at #{1})", "槽位 #{0} 为空（手柄在 #{1}）" },
+            { "No controller", "未连接手柄" },
+            { "Bat: {0}%", "电量：{0}%" },
+            { "Bat: --", "电量：--" },
+            { "STATUS: OK", "状态：正常" },
+            { "Polling: {0:F0} Hz · Gap: {1:F1} / max {2:F1} ms · Spikes >45ms: {3}", "轮询率：{0:F0} Hz · 间隔：{1:F1} / 最大 {2:F1} ms · 尖峰 >45ms：{3}" },
+            { "RSSI: {0} dBm | BLE latency: {1} ms | Total writes: {2} | Failures: {3}", "RSSI：{0} dBm | BLE 延迟：{1} ms | 总写入：{2} | 失败：{3}" },
+            { "h", "小时" },
+            { "Battery level: {0} | Source: {1} | Voltage: {2:F2} V\r\nRumble motor draw: {3} mA | Est. remaining: {4}", "电池电量：{0} | 来源：{1} | 电压：{2:F2} V\r\n震动马达功耗：{3} mA | 预计剩余：{4}" },
+            { "GATT (waiting Windows BLE)", "GATT（等待 Windows BLE）" },
+            { "Battery (BLE)", "电池 (BLE)" },
+            { "USB Power / Charging", "USB 供电 / 充电中" },
+            { "Offline", "离线" },
+            { "(no reports)", "（无报告）" },
+            { "0xE1: {0} | RTT: {1} ms | Motors L/R: {2}/{3} | Writes: {4} (fails: {5})\r\nDriverErr: 0x{6:X8} | RumbleErr: 0x{7:X8}", "0xE1: {0} | RTT: {1} ms | 马达 L/R: {2}/{3} | 写入: {4} (失败: {5})\r\n驱动错误: 0x{6:X8} | 震动错误: 0x{7:X8}" },
+            { "CRITICAL ERROR DETECTED — AUTOMATIC REPAIR GUIDE", "检测到严重错误 — 自动修复指南" },
+            { "DUMP / WINDOWS EVENT LOG ANALYSIS RESULT", "转储 / Windows 事件日志分析结果" },
+            { "DRIVER HEALTH: NO CRITICAL FAULTS DETECTED", "驱动健康状态：未检测到严重故障" },
+            { "GATT failures = 0 · Successful writes = {0} · Current latency = {1} ms.", "GATT 失败 = 0 · 成功写入 = {0} · 当前延迟 = {1} ms。" },
+            { "Driver profile 0xE2 active (L={0}% · R={1}% · Stick deadzone {2}% · BLE {3} ms).", "驱动配置 0xE2 已生效（L={0}% · R={1}% · 摇杆死区 {2}% · BLE {3} ms）。" },
+            { "Driver 0xE2 unavailable (older winstadia.dll installed).\r\nRun install.bat as Administrator to upgrade to v1.0.15.", "驱动 0xE2 不可用（当前为旧版 winstadia.dll）。\r\n请以管理员身份运行 install.bat 升级到 v1.0.15。" },
+            { "Raw HID: Stadia Rumble driver not found or controller disconnected.", "原始 HID：未找到 Stadia Rumble 驱动或手柄已断开。" },
+            { "HID report 0xE1 unavailable.\r\nConnect your controller or run install.bat to install the driver.", "HID 报告 0xE1 不可用。\r\n请连接手柄或运行 install.bat 安装驱动。" },
+            { "Connect Stadia Controller to read and configure driver settings (0xE2).", "请连接 Stadia 手柄以读取和配置驱动设置 (0xE2)。" },
+            { "0xE3 Status: ACTIVE IN DRIVER — you can completely close this window!", "0xE3 状态：已在驱动中生效 — 您可以完全关闭此窗口！" },
+            { "0xE3 unavailable — run install.bat as Administrator to update winstadia.dll.", "0xE3 不可用 — 请以管理员身份运行 install.bat 更新 winstadia.dll。" },
+            { "Connect controller to sync macros with the 0xE3 driver.", "请连接手柄以与 0xE3 驱动同步宏设置。" },
+            { "Assistant: DOWN", "Assistant：按下" },
+            { "Assistant: Idle", "Assistant：空闲" },
+            { "Unsaved motor changes (L={0}% · R={1}%) — click \"Save motor gain to driver (0xE2)\".", "马达更改未保存 (L={0}% · R={1}%) — 请点击“保存马达增益到驱动 (0xE2)”。" },
+            { "Started 1.5s pulse test (L={0}% R={1}%).", "已开始 1.5 秒脉冲测试 (L={0}% R={1}%)。" },
+            { "Started BLE rumble sweep test (10% -> 100% -> 0%).", "已开始 BLE 震动扫频测试 (10% -> 100% -> 0%)。" },
+            { "Continuous rumble enabled L={0}% R={1}%.", "已开启持续震动 L={0}% R={1}%。" },
+            { "Continuous rumble stopped.", "持续震动已停止。" },
+            { "[DIAG] No controller connected — pair Stadia Controller first.", "[诊断] 未连接手柄 — 请先配对 Stadia 手柄。" },
+            { "Controller not connected to XInput. Check Bluetooth or USB.", "手柄未连接到 XInput。请检查蓝牙或 USB 连接。" },
+            { "[DIAG] Starting 5s auto-test (move sticks to verify BLE jitter)...", "[诊断] 正在开始 5 秒自动测试（请晃动摇杆以检测 BLE 抖动）..." },
+            { "1.5s pulse complete.", "1.5 秒脉冲测试完成。" },
+            { "Rumble sweep complete.", "震动扫频测试完成。" },
+            { "[DIAG] Phase 1/3: left motor 65%...", "[诊断] 阶段 1/3：左马达 65%..." },
+            { "[DIAG] Phase 2/3: right motor 65%...", "[诊断] 阶段 2/3：右马达 65%..." },
+            { "[DIAG] Phase 3/3: smooth BLE rumble ramp...", "[诊断] 阶段 3/3：平滑 BLE 震动渐变..." },
+            { "[DIAG] RESULT: Writes=+{0}, Fails=+{1}, Spikes=+{2}, Max={3:F1} ms, Err=0x{4:X8}", "[诊断] 结果：写入=+{0}, 失败=+{1}, 尖峰=+{2}, 最大延迟={3:F1} ms, 错误=0x{4:X8}" },
+            { "Full diagnostic report copied to clipboard.", "完整诊断报告已复制到剪贴板。" },
+            { "Collecting…", "正在收集..." },
+            { "Log saved: {0}", "日志已保存：{0}" },
+            { "Log saved:\n{0}\n\nOpen file now?", "日志已保存：\n{0}\n\n是否立即打开文件？" },
+            { "1) Error 0x80070005 (GATT Access Denied): close games/Steam, toggle Bluetooth and re-pair controller.\r\n2) Otherwise run install.bat as Administrator.", "1) 错误 0x80070005（GATT 拒绝访问）：请关闭游戏/Steam，重启蓝牙并重新配对手柄。\r\n2) 若仍失败，请以管理员身份运行 install.bat。" },
+            { "1) GATT session disconnected (0x{0:X8}): controller went idle or low battery.\r\n2) Hold Stadia button 2s, check battery or plug USB cable.", "1) GATT 会话已断开 (0x{0:X8})：手柄进入休眠或电量过低。\r\n2) 请长按 Stadia 键 2 秒，检查电量或连接 USB 线。" },
+            { "1) Bluetooth Support Service bthserv is stopped (0x80070422).\r\n2) Open elevated PowerShell and run: sc start bthserv", "1) 蓝牙支持服务 bthserv 已停止 (0x80070422)。\r\n2) 请打开管理员 PowerShell 并运行：sc start bthserv" },
+            { "1) Unsupported request (0xC00000BB): older winstadia.dll active.\r\n2) Run install.bat as Administrator to upgrade driver to v1.0.15.", "1) 不支持的请求 (0xC00000BB)：当前运行的为旧版 winstadia.dll。\r\n2) 请以管理员身份运行 install.bat 将驱动升级至 v1.0.15。" },
+            { "1) Critical code 0x{0:X8}: toggle Windows Bluetooth and re-pair your controller.\r\n2) Click 'Scan Windows dumps' or save the log (.txt).", "1) 严重错误码 0x{0:X8}：请关闭再打开 Windows 蓝牙并重新配对手柄。\r\n2) 请点击“扫描 Windows 日志”或保存日志 (.txt)。" },
+            { "Stadia Rumble Studio Web-Bridge v1.0.15 started (standalone 0xE3 macros & 0xE2 Turbo in winstadia.dll).", "Stadia Rumble Studio Web 桥接 v1.0.15 已启动（独立 0xE3 宏与 0xE2 硬件连发运行于 winstadia.dll）。" }
+        };
+
+        public static string T(string uk, string en, string de, string ru, string zh = null)
         {
             switch (Current)
             {
                 case AppLanguage.En: return en;
                 case AppLanguage.De: return de;
                 case AppLanguage.Ru: return ru;
+                case AppLanguage.Zh:
+                    if (!string.IsNullOrEmpty(zh)) return zh;
+                    string mapped;
+                    if (en != null && ZhByEn.TryGetValue(en, out mapped)) return mapped;
+                    return en;
                 default: return uk;
             }
         }
@@ -938,6 +1204,7 @@ namespace StadiaRumble
                 case AppLanguage.En: return "en";
                 case AppLanguage.De: return "de";
                 case AppLanguage.Ru: return "ru";
+                case AppLanguage.Zh: return "zh";
                 default: return "uk";
             }
         }
@@ -955,6 +1222,7 @@ namespace StadiaRumble
                         if (s == "en") Current = AppLanguage.En;
                         else if (s == "de") Current = AppLanguage.De;
                         else if (s == "ru") Current = AppLanguage.Ru;
+                        else if (s == "zh" || s == "zh-cn" || s == "zh-hans") Current = AppLanguage.Zh;
                         else if (s == "uk") Current = AppLanguage.Uk;
                     }
                 }
@@ -3708,21 +3976,22 @@ namespace StadiaRumble
             _langBox.ForeColor = Color.FromArgb(110, 231, 183);
             _langBox.FlatStyle = FlatStyle.Flat;
             _langBox.Font = new Font("Segoe UI", 8.6f, FontStyle.Bold);
-            _langBox.Items.AddRange(new object[] { "УКР", "ENG", "DEU", "РУС" });
+            _langBox.Items.AddRange(new object[] { "УКР", "ENG", "DEU", "РУС", "中文" });
             _suppressLangEvents = true;
-            _langBox.SelectedIndex = Native.ClampInt((int)I18n.Current, 0, 3);
+            _langBox.SelectedIndex = Native.ClampInt((int)I18n.Current, 0, 4);
             _suppressLangEvents = false;
             _langBox.SelectedIndexChanged += (s, e) =>
             {
                 if (_suppressLangEvents) return;
-                I18n.Current = (AppLanguage)Native.ClampInt(_langBox.SelectedIndex, 0, 3);
+                I18n.Current = (AppLanguage)Native.ClampInt(_langBox.SelectedIndex, 0, 4);
                 I18n.SaveToRegistry();
                 ApplyLanguageToUi();
                 AddLog(I18n.T(
                     "Мову інтерфейсу змінено на українську.",
                     "Interface language switched to English.",
                     "Programmsprache auf Deutsch geändert.",
-                    "Язык интерфейса изменён на русский."));
+                    "Язык интерфейса изменён на русский.",
+                    "界面语言已切换为简体中文。"));
             };
             _headerPanel.Controls.Add(_langBox);
 
@@ -8772,6 +9041,7 @@ namespace StadiaRumble
                     if (code == "en") I18n.Current = AppLanguage.En;
                     else if (code == "de") I18n.Current = AppLanguage.De;
                     else if (code == "ru") I18n.Current = AppLanguage.Ru;
+                    else if (code == "zh" || code == "zh-cn" || code == "zh-hans") I18n.Current = AppLanguage.Zh;
                     else I18n.Current = AppLanguage.Uk;
                     I18n.SaveToRegistry();
                     WriteJson(res, 200, string.Format(CultureInfo.InvariantCulture,
