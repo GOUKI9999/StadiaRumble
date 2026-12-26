@@ -5,7 +5,7 @@
 [![Підключення](https://img.shields.io/badge/інтерфейс-Bluetooth%20LE%20%7C%20USB-0082FC?style=flat-square)](https://github.com/wizardwiener/StadiaRumble)
 [![Ліцензія: GPL-3.0](https://img.shields.io/badge/ліцензія-GPL--3.0-2EA44F?style=flat-square)](./LICENSE)
 
-> **Мова:** [English](./README.md) | Українська | [Deutsch](./README.de.md) | [Русский](./README.ru.md)
+> **Мова:** [English](./README.md) | Українська | [Deutsch](./README.de.md) | [Русский](./README.ru.md) | [简体中文](./README.zh-CN.md)
 
 ![Stadia Rumble Studio — Вкладка Геймпад](docs/controller-tab-uk-v126.png)
 
